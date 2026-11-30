@@ -1,5 +1,6 @@
 """Login and signup throttles (app/throttles.py)."""
 
+import types
 from unittest import mock
 
 from django.contrib.auth.models import User
@@ -13,9 +14,18 @@ LOGIN = "/api/accounts/login/"
 SIGNUP = "/api/accounts/signup/"
 PASSWORD = "pass1234!"
 
+# Mid-window for both the 60 s login and 3600 s signup windows. A real clock
+# can cross a window edge during a test, which resets the count (flaky on CI).
+FIXED_NOW = 1_000_000 * 3600 + 1830.0
+
 
 class LoginThrottleTests(TestCase):
     def setUp(self):
+        clock = mock.patch.object(
+            throttles, "time", types.SimpleNamespace(time=lambda: FIXED_NOW)
+        )
+        clock.start()
+        self.addCleanup(clock.stop)
         cache.clear()
         self.client = APIClient()
         self.user = User.objects.create_user("throttle_user", password=PASSWORD)
