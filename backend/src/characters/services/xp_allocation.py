@@ -472,6 +472,22 @@ def _mark_pending_redeemed(pending, allocation):
     )
 
 
+def xp_owned_playbook_pick_ids(character):
+    """Hamon/Spin ids bought with active LEVEL_UP_PLAYBOOK_ABILITY allocations."""
+    owned = {"hamon": set(), "spin": set()}
+    rows = CharacterXPAllocation.objects.filter(
+        character=character,
+        allocation_type="LEVEL_UP_PLAYBOOK_ABILITY",
+        undone_at__isnull=True,
+    )
+    for alloc in rows:
+        picked = (alloc.metadata or {}).get("picked") or {}
+        kind = picked.get("kind")
+        if kind in owned and picked.get("id") is not None:
+            owned[kind].add(int(picked["id"]))
+    return owned
+
+
 def non_foundation_playbook_ability_count(hamon_abilities, spin_abilities):
     """Non-foundation Hamon + Spin picks (shared quota)."""
     count = 0

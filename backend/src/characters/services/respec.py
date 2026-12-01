@@ -534,9 +534,13 @@ def _cost_for_added(item: dict) -> int:
 
 
 def _mint_respec_allocation(
-    character: Character, item: dict, *, user=None
+    character: Character, item: dict, *, user=None, grades=None
 ) -> CharacterXPAllocation:
-    """Create an allocation funded from unallocated_xp (respec path)."""
+    """Create an allocation funded from unallocated_xp (respec path).
+
+    ``grades`` are the Stand grades after this commit's drops. Without them the
+    live sheet is used, which still shows grades from dropped spends.
+    """
     from characters.services.xp_allocation import _snapshot
 
     atype = str(item.get("type") or item.get("allocation_type") or "").upper()
@@ -557,9 +561,11 @@ def _mint_respec_allocation(
     track = "playbook"
     if atype == "LEVEL_UP_STAT":
         stat = _normalize_stand_stat(item.get("stand_stat"))
-        grades = _get_stand_grades(character)
+        if grades is None:
+            grades = _get_stand_grades(character)
         old_grade = grades.get(stat, "D")
         new_grade = _bump_grade(old_grade)
+        grades[stat] = new_grade
         meta.update(
             {
                 "stand_stat": stat,
@@ -730,9 +736,17 @@ def commit_respec(
     character.unallocated_xp = int(character.unallocated_xp or 0) + refund
     character.save(update_fields=["unallocated_xp"])
 
+    # Grades after the drops, so re-adding a dropped B→A bump is B→A again.
+    grades_after_drops = None
+    if added:
+        grades_after_drops = dict(rebuild_from_allocations(character).coin_stats)
     minted = []
     for item in added:
-        minted.append(_mint_respec_allocation(character, item, user=user))
+        minted.append(
+            _mint_respec_allocation(
+                character, item, user=user, grades=grades_after_drops
+            )
+        )
 
     # Rebuild from remaining + minted
     remaining = list(

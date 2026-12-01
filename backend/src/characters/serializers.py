@@ -2356,17 +2356,29 @@ class CharacterSerializer(serializers.ModelSerializer):
                         "ability) before adding another."
                     )
             # Post-chargen: removing XP-owned playbook abilities requires Respec.
+            # Free chargen picks (not XP-owned) can be removed directly.
             from .services.sheet_patch_guard import character_in_chargen
+            from .services.xp_allocation import xp_owned_playbook_pick_ids
 
+            self._removed_free_playbook_picks = {"hamon": set(), "spin": set()}
             if (
                 self.instance is not None
-                and not character_in_chargen(self.instance)
                 and new_nf < old_nf
+                and not character_in_chargen(self.instance)
             ):
-                raise serializers.ValidationError(
-                    "Use Respec mode to remove XP-owned playbook abilities "
-                    "(refunds Available XP)."
-                )
+                owned = xp_owned_playbook_pick_ids(self.instance)
+                removed = {
+                    "hamon": {a.pk for a in old_hamon}
+                    - {getattr(a, "pk", a) for a in hamon_ids},
+                    "spin": {a.pk for a in old_spin}
+                    - {getattr(a, "pk", a) for a in spin_ids},
+                }
+                if removed["hamon"] & owned["hamon"] or removed["spin"] & owned["spin"]:
+                    raise serializers.ValidationError(
+                        "Use Respec mode to remove XP-owned playbook abilities "
+                        "(refunds Available XP)."
+                    )
+                self._removed_free_playbook_picks = removed
 
         # Post-chargen: clearing advancement-granted standards needs Respec.
         if self.instance is not None and "standard_abilities" in self.initial_data:
@@ -2404,6 +2416,7 @@ class CharacterSerializer(serializers.ModelSerializer):
                             "Use Respec mode to remove XP-owned standard abilities "
                             "(refunds Available XP)."
                         )
+                    self._removed_free_standards = removed & base_std
 
         heritage = data.get("heritage") or getattr(self.instance, "heritage", None)
         # Partial PATCH: merge M2M from instance when keys omitted.
@@ -2776,6 +2789,26 @@ class CharacterSerializer(serializers.ModelSerializer):
         self._rejected_sheet_fields = rejected
 
         character = super().update(instance, validated_data)
+
+        # Free picks removed post-chargen must not come back on a respec replay.
+        removed_free = getattr(self, "_removed_free_playbook_picks", None) or {}
+        removed_std = getattr(self, "_removed_free_standards", None) or set()
+        if removed_free.get("hamon") or removed_free.get("spin") or removed_std:
+            baseline = dict(character.chargen_baseline or {})
+            for kind in ("hamon", "spin"):
+                key = f"{kind}_ability_ids"
+                if removed_free.get(kind) and key in baseline:
+                    baseline[key] = [
+                        i for i in baseline[key] if int(i) not in removed_free[kind]
+                    ]
+            if removed_std and "standard_ability_ids" in baseline:
+                baseline["standard_ability_ids"] = [
+                    i
+                    for i in baseline["standard_ability_ids"]
+                    if int(i) not in removed_std
+                ]
+            character.chargen_baseline = baseline
+            character.save(update_fields=["chargen_baseline"])
 
         _attach_or_create_party_crew_from_personal_name(character)
 
