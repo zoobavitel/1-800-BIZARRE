@@ -352,3 +352,223 @@ class RespecFoldTests(TestCase):
             format="json",
         )
         self.assertEqual(r.status_code, status.HTTP_400_BAD_REQUEST, r.data)
+
+
+class FreePlaybookPickRemovalTests(TestCase):
+    """A free (chargen) non-foundation pick can be removed post-chargen; XP-owned cannot."""
+
+    def setUp(self):
+        from characters.models import SpinAbility
+
+        self.user = User.objects.create_user(username="free_pick_u", password="x")
+        self.heritage = Heritage.objects.create(name="Human", base_hp=0, description="")
+        self.vice = Vice.objects.create(name="FreePickVice", description="")
+        self.character = Character.objects.create(
+            user=self.user,
+            true_name="Free Pick PC",
+            heritage=self.heritage,
+            vice=self.vice,
+            playbook="SPIN",
+            total_xp_spent=5,
+        )
+        self.foundation = SpinAbility.objects.filter(spin_type="FOUNDATION").first()
+        self.technique = SpinAbility.objects.exclude(spin_type="FOUNDATION").first()
+        if not self.foundation or not self.technique:
+            self.skipTest("SpinAbility fixtures not loaded")
+        from characters.models import CharacterSpinAbility
+
+        CharacterSpinAbility.objects.create(
+            character=self.character,
+            spin_ability=self.foundation,
+            acquired_at_creation=True,
+        )
+        CharacterSpinAbility.objects.create(
+            character=self.character,
+            spin_ability=self.technique,
+            acquired_at_creation=True,
+        )
+        # Post-chargen marker that does not own any playbook pick.
+        CharacterXPAllocation.objects.create(
+            character=self.character,
+            allocation_type="MINOR_ADVANCE",
+            xp_track="insight",
+            xp_cost=5,
+            payload_before={},
+            payload_after={},
+            metadata={"action": "hunt"},
+        )
+        self.character.chargen_baseline = {
+            "spin_ability_ids": [self.foundation.id, self.technique.id],
+        }
+        self.character.save(update_fields=["chargen_baseline"])
+        self.client_api = APIClient()
+        self.client_api.force_authenticate(user=self.user)
+
+    def test_post_chargen_removes_free_technique_pick(self):
+        r = self.client_api.patch(
+            f"/api/characters/{self.character.id}/",
+            {"spin_ability_ids": [self.foundation.id]},
+            format="json",
+        )
+        self.assertEqual(r.status_code, status.HTTP_200_OK, r.data)
+        self.assertFalse(
+            self.character.spin_abilities.filter(
+                spin_ability=self.technique
+            ).exists()
+        )
+
+    def test_free_removal_prunes_chargen_baseline(self):
+        self.client_api.patch(
+            f"/api/characters/{self.character.id}/",
+            {"spin_ability_ids": [self.foundation.id]},
+            format="json",
+        )
+        self.character.refresh_from_db()
+        self.assertNotIn(
+            self.technique.id,
+            self.character.chargen_baseline.get("spin_ability_ids", []),
+        )
+
+
+class FreeStandardRechooseTests(TestCase):
+    """A standard picked at chargen can be swapped for another after chargen."""
+
+    def setUp(self):
+        from characters.models import Ability
+
+        self.user = User.objects.create_user(username="rechoose_u", password="x")
+        self.heritage = Heritage.objects.create(name="Human", base_hp=0, description="")
+        self.vice = Vice.objects.create(name="RechooseVice", description="")
+        self.character = Character.objects.create(
+            user=self.user,
+            true_name="Rechoose PC",
+            heritage=self.heritage,
+            vice=self.vice,
+            playbook="STAND",
+            total_xp_spent=5,
+        )
+        self.old = Ability.objects.create(
+            name="Old pick", type="standard", description="old", category="aggression"
+        )
+        self.new = Ability.objects.create(
+            name="New pick", type="standard", description="new", category="endurance"
+        )
+        self.character.standard_abilities.add(self.old)
+        CharacterXPAllocation.objects.create(
+            character=self.character,
+            allocation_type="MINOR_ADVANCE",
+            xp_track="insight",
+            xp_cost=5,
+            payload_before={},
+            payload_after={},
+            metadata={"action": "hunt"},
+        )
+        self.character.chargen_baseline = {"standard_ability_ids": [self.old.id]}
+        self.character.save(update_fields=["chargen_baseline"])
+        self.client_api = APIClient()
+        self.client_api.force_authenticate(user=self.user)
+
+    def test_swap_baseline_standard_post_chargen(self):
+        r = self.client_api.patch(
+            f"/api/characters/{self.character.id}/",
+            {"standard_abilities": [self.new.id]},
+            format="json",
+        )
+        self.assertEqual(r.status_code, status.HTTP_200_OK, r.data)
+        self.assertEqual(
+            list(self.character.standard_abilities.values_list("id", flat=True)),
+            [self.new.id],
+        )
+
+    def test_swap_prunes_baseline_so_respec_does_not_readd(self):
+        self.client_api.patch(
+            f"/api/characters/{self.character.id}/",
+            {"standard_abilities": [self.new.id]},
+            format="json",
+        )
+        self.character.refresh_from_db()
+        self.assertNotIn(
+            self.old.id,
+            self.character.chargen_baseline.get("standard_ability_ids", []),
+        )
+
+
+class BToAStandardSwapTests(TestCase):
+    """Swap one standard granted by a B→A advance: drop and re-add it in one commit."""
+
+    def setUp(self):
+        RespecFoldTests.setUp(self)
+        self.std_a = Ability.objects.create(
+            name="Swap A", type="standard", description="a", category="aggression"
+        )
+        self.std_b = Ability.objects.create(
+            name="Swap B", type="standard", description="b", category="endurance"
+        )
+        self.std_c = Ability.objects.create(
+            name="Swap C", type="standard", description="c", category="endurance"
+        )
+        self.character.stand.power = "B"
+        self.character.stand.save(update_fields=["power"])
+        self.character.coin_stats = {**self.character.coin_stats, "power": "B"}
+        self.character.xp_clocks = {**self.character.xp_clocks, "playbook": 10}
+        self.character.save(update_fields=["coin_stats", "xp_clocks"])
+        self.b2a = apply_level_up(
+            self.character,
+            xp_track="playbook",
+            choice="stat",
+            stand_stat="power",
+            reward={
+                "branch": "two_standard",
+                "standard_ability_ids": [self.std_a.id, self.std_b.id],
+            },
+        )
+        self.character.refresh_from_db()
+
+    def _swap_b_for_c(self, token="swap-1"):
+        return commit_respec(
+            self.character,
+            draft={
+                "dropped_allocation_ids": [self.b2a.id],
+                "added": [
+                    {
+                        "type": "LEVEL_UP_STAT",
+                        "stand_stat": "power",
+                        "reward": {
+                            "branch": "two_standard",
+                            "standard_ability_ids": [self.std_a.id, self.std_c.id],
+                        },
+                    }
+                ],
+            },
+            commit_token=token,
+            user=self.user,
+        )
+
+    def _standard_ids(self):
+        return set(self.character.standard_abilities.values_list("id", flat=True))
+
+    def test_swap_replaces_one_standard_and_keeps_grade_and_xp(self):
+        xp_before = self.character.unallocated_xp
+        result = self._swap_b_for_c()
+        self.character.refresh_from_db()
+        self.assertEqual(result["net_xp"], 0)
+        self.assertEqual(self.character.unallocated_xp, xp_before)
+        self.assertEqual(self.character.stand.power, "A")
+        ids = self._standard_ids()
+        self.assertIn(self.std_a.id, ids)
+        self.assertIn(self.std_c.id, ids)
+        self.assertNotIn(self.std_b.id, ids)
+
+    def test_swap_survives_a_later_respec(self):
+        self._swap_b_for_c()
+        self.character.refresh_from_db()
+        commit_respec(
+            self.character,
+            draft={"dropped_allocation_ids": [], "added": []},
+            commit_token="replay-1",
+            user=self.user,
+        )
+        self.character.refresh_from_db()
+        ids = self._standard_ids()
+        self.assertIn(self.std_c.id, ids)
+        self.assertNotIn(self.std_b.id, ids)

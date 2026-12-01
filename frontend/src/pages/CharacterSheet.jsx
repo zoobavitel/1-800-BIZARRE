@@ -112,6 +112,11 @@ import {
   PROWESS_ACTIONS,
   RESOLVE_ACTIONS,
 } from "../features/character-sheet/utils/actionDicePool";
+import {
+  b2aAllocationForStandard,
+  b2aRewardWithSwap,
+  xpOwnedAllocationForAbility,
+} from "../features/character-sheet/utils/abilityRefund";
 import { computeAbilityHeritageRollBonuses } from "../features/character-sheet/utils/rollAbilityHeritageModifiers";
 import { defaultPositionEffectFromSessionDetail } from "../features/character-sheet/utils/sessionPositionEffectDefaults";
 import {
@@ -3222,6 +3227,12 @@ const CharacterSheetWrapper = ({
   const [standardAbilityPickerOpen, setStandardAbilityPickerOpen] =
     useState(false);
   const standardAbilityPickerRef = useRef(null);
+  // Set when × on a B→A-granted standard opens the picker to replace it:
+  // { ability, allocation }.
+  const [standardSwapTarget, setStandardSwapTarget] = useState(null);
+  useEffect(() => {
+    if (!standardAbilityPickerOpen) setStandardSwapTarget(null);
+  }, [standardAbilityPickerOpen]);
   const [spinAbilitySearch, setSpinAbilitySearch] = useState("");
   const [spinAbilitySelected, setSpinAbilitySelected] = useState(null);
   const [spinAbilityPickerOpen, setSpinAbilityPickerOpen] = useState(false);
@@ -4300,12 +4311,12 @@ const CharacterSheetWrapper = ({
     hasPlaybook(playbook, character?.secondaryPlaybook, "Stand");
 
   useEffect(() => {
-    if (!showAddStandardButton) {
+    if (!showAddStandardButton && !standardSwapTarget) {
       setStandardAbilityPickerOpen(false);
       setStandardAbilitySelected(null);
       setStandardAbilitySearch("");
     }
-  }, [showAddStandardButton]);
+  }, [showAddStandardButton, standardSwapTarget]);
 
   useEffect(() => {
     if (!showAddCustomButton) {
@@ -4870,6 +4881,67 @@ const CharacterSheetWrapper = ({
   ]);
 
   /** Right-click Stand Coin: drop newest LEVEL_UP_STAT for that axis + refund XP now. */
+  /** Refund one XP-bought allocation via respec-commit (no Plan mode). */
+  const commitAllocationRefund = useCallback(
+    async (target, { toastLabel, failMessage, added = [] }) => {
+      if (!characterId || !canEditSheet || respecBusy || levelUpInFlightRef.current) {
+        return;
+      }
+      const status = await refreshRespecStatus();
+      if (!status?.allowed) {
+        setXpActionToast({
+          kind: "err",
+          message: status?.message || "Respec is currently unavailable.",
+        });
+        return;
+      }
+      setRespecBusy(true);
+      levelUpInFlightRef.current = true;
+      try {
+        const token =
+          typeof crypto !== "undefined" && crypto.randomUUID
+            ? crypto.randomUUID()
+            : `respec-${Date.now()}-${Math.random().toString(36).slice(2)}`;
+        const res = await characterAPI.respecCommit(characterId, {
+          commit_token: token,
+          draft: {
+            dropped_allocation_ids: [target.id],
+            added,
+          },
+        });
+        if (res?.character) applyAllocationBackendCharacter(res.character);
+        if (Array.isArray(res?.allocations)) setXpAllocationRows(res.allocations);
+        else await refreshXpAllocations();
+        setRespecDroppedIds((prev) => prev.filter((id) => id !== target.id));
+        allocationHydrateGuardUntilRef.current = Date.now() + 2000;
+        bumpPlacementHydrateGuard();
+        setXpActionToast({
+          kind: "ok",
+          message:
+            res?.summary ||
+            `${toastLabel} — +${res?.net_xp ?? target.xp_cost ?? 0} Available XP`,
+        });
+      } catch (err) {
+        setXpActionToast({
+          kind: "err",
+          message: err?.message || failMessage,
+        });
+      } finally {
+        setRespecBusy(false);
+        levelUpInFlightRef.current = false;
+      }
+    },
+    [
+      characterId,
+      canEditSheet,
+      respecBusy,
+      refreshXpAllocations,
+      refreshRespecStatus,
+      applyAllocationBackendCharacter,
+      bumpPlacementHydrateGuard,
+    ],
+  );
+
   const refundStandStatGrade = useCallback(
     async (statKey) => {
       if (!characterId || !canEditSheet || respecBusy || levelUpInFlightRef.current) {
@@ -4898,60 +4970,69 @@ const CharacterSheetWrapper = ({
         });
         return;
       }
-      const status = await refreshRespecStatus();
-      if (!status?.allowed) {
-        setXpActionToast({
-          kind: "err",
-          message: status?.message || "Respec is currently unavailable.",
-        });
-        return;
+      // A→B removes everything that B→A advance granted: list it first.
+      if (target.metadata?.b_to_a_reward && !target.metadata?.reward_pending) {
+        const lost = abilities
+          .filter(
+            (ab) =>
+              (ab.type === "standard" &&
+                b2aAllocationForStandard(ab, [target])) ||
+              (ab._fromAdvancement &&
+                Number(ab._allocationId) === Number(target.id)),
+          )
+          .map((ab) => ab.name);
+        const message =
+          `Lower ${String(statKey).toUpperCase()} from A to B? ` +
+          `Refunds ${target.xp_cost ?? 0} XP.` +
+          (lost.length ? ` You lose: ${lost.join(", ")}.` : "");
+        if (!window.confirm(message)) return;
       }
-      setRespecBusy(true);
-      levelUpInFlightRef.current = true;
-      try {
-        const token =
-          typeof crypto !== "undefined" && crypto.randomUUID
-            ? crypto.randomUUID()
-            : `respec-${Date.now()}-${Math.random().toString(36).slice(2)}`;
-        const res = await characterAPI.respecCommit(characterId, {
-          commit_token: token,
-          draft: {
-            dropped_allocation_ids: [target.id],
-            added: [],
-          },
-        });
-        if (res?.character) applyAllocationBackendCharacter(res.character);
-        if (Array.isArray(res?.allocations)) setXpAllocationRows(res.allocations);
-        else await refreshXpAllocations();
-        setRespecDroppedIds((prev) => prev.filter((id) => id !== target.id));
-        allocationHydrateGuardUntilRef.current = Date.now() + 2000;
-        bumpPlacementHydrateGuard();
-        setXpActionToast({
-          kind: "ok",
-          message:
-            res?.summary ||
-            `${String(statKey).toUpperCase()} −1 grade — +${res?.net_xp ?? target.xp_cost ?? 0} Available XP`,
-        });
-      } catch (err) {
-        setXpActionToast({
-          kind: "err",
-          message: err?.message || "Could not refund that Stand Coin grade.",
-        });
-      } finally {
-        setRespecBusy(false);
-        levelUpInFlightRef.current = false;
-      }
+      await commitAllocationRefund(target, {
+        toastLabel: `${String(statKey).toUpperCase()} −1 grade`,
+        failMessage: "Could not refund that Stand Coin grade.",
+      });
     },
     [
       characterId,
       canEditSheet,
       respecBusy,
       xpAllocationRows,
+      abilities,
       refreshXpAllocations,
-      refreshRespecStatus,
-      applyAllocationBackendCharacter,
-      bumpPlacementHydrateGuard,
+      commitAllocationRefund,
     ],
+  );
+
+  /** Replace one B→A-granted standard: drop that advance and re-add it with the new pick. */
+  const swapB2aStandard = useCallback(
+    async (swapTarget, newAbility) => {
+      const { ability, allocation } = swapTarget;
+      const grants = abilities
+        .filter((ab) => ab._fromAdvancement)
+        .map((ab) => ({
+          allocation_id: ab._allocationId,
+          slot: ab._grantSlot,
+          name: ab.name,
+          uses: ab._uses,
+        }));
+      await commitAllocationRefund(allocation, {
+        toastLabel: `Replaced ${ability.name} with ${newAbility.name}`,
+        failMessage: "Could not replace that ability.",
+        added: [
+          {
+            type: "LEVEL_UP_STAT",
+            stand_stat: allocation.metadata?.stand_stat,
+            reward: b2aRewardWithSwap(
+              allocation,
+              grants,
+              ability.id,
+              newAbility.id,
+            ),
+          },
+        ],
+      });
+    },
+    [abilities, commitAllocationRefund],
   );
 
   // FIX 1: Creation-mode dot clicks — hard cap 7 total / max 2 per action (3 with Skilled From Birth)
@@ -21957,12 +22038,55 @@ const CharacterSheetWrapper = ({
                               aria-label={`Remove ${ab.name || "ability"}`}
                               onClick={() => {
                                 if (isPostChargen && !planMode) {
-                                  setXpActionToast({
-                                    kind: "err",
-                                    message:
-                                      "Turn Plan ON, mark the XP spend to refund, then Commit refund.",
-                                  });
-                                  return;
+                                  const b2aAlloc = b2aAllocationForStandard(
+                                    ab,
+                                    xpAllocationRows,
+                                  );
+                                  if (b2aAlloc) {
+                                    // B→A slot can't sit empty: pick the replacement now.
+                                    setSpinAbilityPickerOpen(false);
+                                    setHamonAbilityPickerOpen(false);
+                                    setStandardAbilitySelected(null);
+                                    setStandardAbilitySearch("");
+                                    setStandardSwapTarget({
+                                      ability: ab,
+                                      allocation: b2aAlloc,
+                                    });
+                                    setStandardAbilityPickerOpen(true);
+                                    return;
+                                  }
+                                  const owned = xpOwnedAllocationForAbility(
+                                    ab,
+                                    xpAllocationRows,
+                                  );
+                                  if (owned) {
+                                    if (
+                                      !window.confirm(
+                                        `Remove ${ab.name}? Refunds ${owned.xp_cost} XP.`,
+                                      )
+                                    ) {
+                                      return;
+                                    }
+                                    commitAllocationRefund(owned, {
+                                      toastLabel: `Removed ${ab.name}`,
+                                      failMessage: "Could not remove that ability.",
+                                    });
+                                    return;
+                                  }
+                                  if (
+                                    ab.type !== "spin" &&
+                                    ab.type !== "hamon" &&
+                                    ab.type !== "standard"
+                                  ) {
+                                    setXpActionToast({
+                                      kind: "err",
+                                      message:
+                                        "Turn Plan ON, mark the XP spend to refund, then Commit refund.",
+                                    });
+                                    return;
+                                  }
+                                  // Free chargen pick: plain sheet save removes it and frees the slot.
+                                  // Backend rejects XP-owned or B→A-granted standards with a Respec message.
                                 }
                                 if (isPostChargen && planMode) {
                                   setXpActionToast({
@@ -22001,11 +22125,12 @@ const CharacterSheetWrapper = ({
                       }}
                     >
                       {/* Standard: button opens popover (search + list + preview) */}
-                      {showAddStandardButton ? (
+                      {showAddStandardButton || standardSwapTarget ? (
                       <div
                         style={{ position: "relative" }}
                         ref={standardAbilityPickerRef}
                       >
+                        {showAddStandardButton && (
                         <button
                           type="button"
                           onClick={() => {
@@ -22032,11 +22157,23 @@ const CharacterSheetWrapper = ({
                         >
                           + Standard
                         </button>
+                        )}
                         {standardAbilityPickerOpen && (
                           <AbilityPickerPopover
                             open={standardAbilityPickerOpen}
                             anchorRef={standardAbilityPickerRef}
                           >
+                            {standardSwapTarget && (
+                              <div
+                                style={{
+                                  fontSize: "12px",
+                                  fontWeight: "bold",
+                                  marginBottom: "6px",
+                                }}
+                              >
+                                Replace {standardSwapTarget.ability.name} with…
+                              </div>
+                            )}
                             <input
                               style={{
                                 ...S.inp,
@@ -22192,6 +22329,15 @@ const CharacterSheetWrapper = ({
                                 <button
                                   type="button"
                                   onClick={() => {
+                                    if (standardSwapTarget) {
+                                      const swap = standardSwapTarget;
+                                      const picked = standardAbilitySelected;
+                                      setStandardAbilitySelected(null);
+                                      setStandardAbilitySearch("");
+                                      setStandardAbilityPickerOpen(false);
+                                      swapB2aStandard(swap, picked);
+                                      return;
+                                    }
                                     // Standards are not playbook-fill picks. Extra slots
                                     // only via B→A A-grant (plan draft / Take advance).
                                     if (
@@ -22236,7 +22382,7 @@ const CharacterSheetWrapper = ({
                                     marginTop: "8px",
                                   }}
                                 >
-                                  Add to sheet
+                                  {standardSwapTarget ? "Replace" : "Add to sheet"}
                                 </button>
                               </div>
                             )}
