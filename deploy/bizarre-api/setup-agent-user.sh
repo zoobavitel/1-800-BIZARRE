@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Create a least-privilege "agent" user on CT 103 (bizarre-api) for Cursor triage.
+# Create a least-privilege "agent" user on CT 103 (bizarre-api) for agent triage.
 #
 # Roles (do not confuse names):
 #   agent          — Unix SSH user for triage (this script). Not root, not deploy.
@@ -160,6 +160,6 @@ Next:
   2. On madvillainy: Host bizarre-api-agent → ${AGENT_USER}@<CT103-IP> (see ssh-config.madvillainy.example)
   3. Before agent triage: on pve2 run  pct snapshot 103 pre-agent-\$(date +%F-%H%M)
   4. Confirm agent cannot: write $PROD_TREE, read $PROD_ENV, DROP tables (use ${DB_RO_USER})
-  5. Never put pve2 in the SSH config Cursor's agent shell can read
+  5. Never put pve2 in the SSH config the agent shell can read
 
 EOF

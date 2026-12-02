@@ -1,8 +1,3 @@
----
-description: Soft policy — catastrophic ops denied; hooks enforce. Agent triage on CT103 is read-mostly.
-alwaysApply: true
----
-
 # Destructive ops — intent (hooks enforce)
 
 Hooks are tripwires. Real safety = least privilege + backups agent cannot delete.

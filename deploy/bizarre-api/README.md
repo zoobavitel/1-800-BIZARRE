@@ -4,7 +4,7 @@
 
 | Path | Role |
 |------|------|
-| `/opt/bizarre` | **Agent / ops workspace.** Any branch, dirty OK. Cursor agents work here. Never point gunicorn here. |
+| `/opt/bizarre` | **Agent / ops workspace.** Any branch, dirty OK. Ops agents work here. Never point gunicorn here. |
 | `/opt/bizarre-prod` | **Production code checkout.** Detached at `origin/master` (or a rollback SHA). Own venv. |
 | `/etc/bizarre/prod.env` | **Single prod secrets file.** Units + `BIZARRE_ENV_FILE`. Not under either git tree. |
 | `/var/lib/bizarre/media` | **Prod uploads (MEDIA_ROOT).** Outside git — safe from `git clean`. |
@@ -91,7 +91,7 @@ Rollback of live code: `cd /opt/bizarre-prod && git fetch origin && git checkout
 
 ## MVP testing
 
-**Before cutover:** full backend tests + frontend build (see [.cursor/rules/pr-before-build.mdc](../../.cursor/rules/pr-before-build.mdc)).
+**Before cutover:** full backend tests + frontend build.
 
 **After deploy:** from `/opt/bizarre-prod/backend/src` with `DJANGO_SETTINGS_MODULE=app.settings_prod` and `BIZARRE_ENV_FILE=/etc/bizarre/prod.env`, run `python manage.py check`. Smoke-test GitHub Pages → public API `/api`.
 
@@ -220,10 +220,9 @@ Full policy: [`docs/operations/backup-policy.md`](../../docs/operations/backup-p
 
 ## 6. Agent triage (least privilege)
 
-Cursor may SSH into this CT for debug — as user `agent`, not as the app user and never via pve2 host SSH.
+An ops agent may SSH into this CT for debug — as user `agent`, not as the app user and never via pve2 host SSH.
 
 - One-time: [`setup-agent-user.sh`](setup-agent-user.sh) (RO Postgres role, sudoers status/journal only, harden `prod.env`)
 - Dev box SSH fragment: [`ssh-config.madvillainy.example`](ssh-config.madvillainy.example)
 - Ops narrative: [`docs/operations/agent-safety.md`](../../docs/operations/agent-safety.md)
-- Project hooks (agent tree `/opt/bizarre` only): [`.cursor/hooks.json`](../../.cursor/hooks.json)
-- Hooks must be `root`-owned with no group/other write so `agent` cannot rewrite tripwires
+- `.claude/settings.json` and `.claude/rules/` must be `root`-owned with no group/other write so `agent` cannot rewrite tripwires

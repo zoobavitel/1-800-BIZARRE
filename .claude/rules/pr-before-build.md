@@ -1,8 +1,3 @@
----
-description: 
-alwaysApply: true
----
-
 # Before PR — build & tests
 
 - **Frontend:** From `frontend/`, run `npm run build` and fix compile errors before merge.

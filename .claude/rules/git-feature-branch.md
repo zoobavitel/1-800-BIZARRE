@@ -1,8 +1,3 @@
----
-description: Start new feature or fix work on a branch from updated master, not on master directly
-alwaysApply: true
----
-
 # Git — feature and fix branches
 
 When starting **new** work that adds a feature or fixes a bug (anything that will ship as its own change set or PR):
