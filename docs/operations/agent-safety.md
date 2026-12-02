@@ -1,6 +1,6 @@
 # Agent safety (madvillainy ↔ CT 103)
 
-Threat model: Cursor on **madvillainy** (or the `/opt/bizarre` agent tree) sometimes SSHs into **pve2 CT 103 (bizarre-api)** for triage. The agent is *allowed* on the box — but must **look at anything, break nothing** without a human.
+Threat model: an AI coding agent on **madvillainy** (or the `/opt/bizarre` agent tree) sometimes SSHs into **pve2 CT 103 (bizarre-api)** for triage. The agent is *allowed* on the box — but must **look at anything, break nothing** without a human.
 
 Hooks/rules are **tripwires**. Least privilege + recoverable backups do the real work.
 
@@ -9,18 +9,18 @@ Hooks/rules are **tripwires**. Least privilege + recoverable backups do the real
 | Path | Role |
 |------|------|
 | `/opt/bizarre` | Agent workspace. Hooks/rules ship here. Fixes and PRs happen here. |
-| `/opt/bizarre-prod` | Prod checkout. Not a Cursor project. Agent must not write here; CT 103 setup locks it down. |
+| `/opt/bizarre-prod` | Prod checkout. Not an agent project. Agent must not write here; CT 103 setup locks it down. |
 
 ## Layer order
 
 1. **Least privilege** — agent identity cannot destroy prod
 2. **Recoverability** — backups the agent cannot delete ([backup-policy.md](backup-policy.md))
-3. **Hooks** — catch honest mistakes ([`.cursor/hooks.json`](../../.cursor/hooks.json))
-4. **Rules** — intent only ([`.cursor/rules/destructive-ops-deny.mdc`](../../.cursor/rules/destructive-ops-deny.mdc))
+3. **Permissions** — deny/ask lists catch honest mistakes ([`.claude/settings.json`](../../.claude/settings.json))
+4. **Rules** — intent only ([`.claude/rules/destructive-ops-deny.md`](../../.claude/rules/destructive-ops-deny.md))
 
 ## CT 103 (bizarre-api)
 
-**Done (2026-10-01):** Cursor Host → `User agent`; ops via `~/.ssh/config.ops-human-only`; `bizarre_ro` + Vault helper; prod touch/cat denied for `agent`.
+**Done (2026-10-01):** agent SSH Host → `User agent`; ops via `~/.ssh/config.ops-human-only`; `bizarre_ro` + Vault helper; prod touch/cat denied for `agent`.
 
 Run once as root (if rebuilding):
 
@@ -40,7 +40,7 @@ Expect:
 | `/opt/bizarre-prod`, `/var/lib/bizarre` | No write for agent |
 | sudoers | `systemctl status` / `journalctl` only — **no restart** |
 | Postgres `bizarre_ro` | `SELECT` only + `default_transaction_read_only` |
-| `.cursor/hooks*` | root-owned, no group/other write |
+| `.claude/settings.json`, `.claude/rules/` | root-owned, no group/other write |
 
 **Never** give the agent SSH to **pve2** itself.
 
@@ -55,9 +55,9 @@ Fixes: diagnose on CT 103 → edit on madvillainy / `/opt/bizarre` → PR → de
 ## madvillainy
 
 - SSH: `bizarre-api-agent` → `User agent` only; ops Include for root/pve2
-- Terminal **auto-run off** (or tight allowlist) in Cursor settings
+- Terminal **auto-run off** (or tight allowlist) in the agent's settings
 - Encrypted `~/Vault` (or disk encryption) for `prod.env` / `bizarre_ro` backups; dedicated local ed25519 agent key on madvillainy
-- Project hooks: write-target tripwires; Unix ownership is the wall
+- Project permissions: write-target tripwires; Unix ownership is the wall
 
 ## GitHub
 
@@ -72,11 +72,8 @@ Assume agent goes rogue with whatever its shell can reach.
 - Acceptable: trash feature branch / `bizarre_db_dev` → restore last night
 - Not acceptable: wipe prod, delete GitHub repo, destroy CT from pve2 → fix layer 1
 
-## Cursor Run Mode (human — desktop)
+## Claude Code permissions (human — desktop)
 
-On madvillainy Cursor: **Settings → Agents → Approvals & Execution**.
-
-- Prefer **Allowlist** with an empty/minimal allowlist (asks for nearly everything), or keep **Auto-review** with project [`.cursor/permissions.json`](../../.cursor/permissions.json) block instructions.
-- Do **not** use **Run Everything**.
-
-Project file [`.cursor/permissions.json`](../../.cursor/permissions.json) steers Auto-review toward asking on SSH, force-push, prod paths, and hook rewrites.
+- Project [`.claude/settings.json`](../../.claude/settings.json) denies force-push, `reset --hard`, `clean -f`, prod paths and `prod.env`, and asks before `ssh`/`scp`/`rsync`/`sudo`/`pg_restore`/service restarts.
+- The same file denies edits to itself and to `.claude/rules/**`.
+- Do **not** run with permission checks bypassed.

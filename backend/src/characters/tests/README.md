@@ -37,5 +37,5 @@ coverage report --fail-under=70
 ## Conventions
 
 - New rules behavior gets a test under the matching area file or a new `test_<area>.py`.
-- Tests that hit the SRD should reference the relevant section so future readers can confirm intent — see [`.cursor/rules/pr-doc-links-mechanics.mdc`](../../../../.cursor/rules/pr-doc-links-mechanics.mdc).
+- Tests that hit the SRD should reference the relevant section so future readers can confirm intent.
 - For the broader test pyramid (unit / integration / Playwright / manual sign-off), see [`docs/TEST_PYRAMID.md`](../../../../docs/TEST_PYRAMID.md).
