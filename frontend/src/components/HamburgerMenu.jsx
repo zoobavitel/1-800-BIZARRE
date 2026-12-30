@@ -2,27 +2,8 @@ import React, { useState, useEffect, useCallback } from "react";
 import { createPortal } from "react-dom";
 import { Menu, X } from "lucide-react";
 import { useAuth } from "../features/auth";
+import { NAV_SECTIONS, NAV_FOOTER_LINKS } from "../data/navConfig";
 import "./HamburgerMenu.css";
-
-const RULES_MECHANICS = [
-  { label: "Heritages", slug: "heritage" },
-  {
-    label: "Playbooks (Stand / Spin / Hamon)",
-    slug: "stand-playbook-example-builds",
-  },
-  { label: "Vice", slug: "vice" },
-  { label: "Trauma & Stress", slug: "stress-trauma" },
-  { label: "Action Ratings", slug: "action-roll" },
-  { label: "Devil's Bargain", slug: "consequences-harm" },
-];
-
-const RULES_RESOURCES = [
-  { label: "How to Play", slug: "the-basics" },
-  { label: "Basic Rules", slug: "the-core-system" },
-  { label: "Glossary", slug: "resources" },
-  { label: "Character Sheet", slug: "character-creation" },
-  { label: "Full SRD", slug: null },
-];
 
 export default function HamburgerMenu({
   open,
@@ -53,12 +34,16 @@ export default function HamburgerMenu({
     [onPageChange, onClose],
   );
 
-  const goRules = useCallback(
-    (slug) => {
-      if (slug) handleNav("rules", { section: slug });
-      else handleNav("rules");
+  const followLink = useCallback(
+    (link) => {
+      if (link.href) {
+        window.location.href = link.href;
+        onClose?.();
+      } else {
+        handleNav(link.page, link.payload);
+      }
     },
-    [handleNav],
+    [handleNav, onClose],
   );
 
   useEffect(() => {
@@ -103,147 +88,53 @@ export default function HamburgerMenu({
           </button>
         </div>
 
-        <div className="nav-section">
-          <button
-            type="button"
-            className={`nav-section-header${expanded.play ? " expanded" : ""}`}
-            onClick={() => toggleSection("play")}
-            aria-expanded={expanded.play}
-          >
-            <span className="nav-section-num">01</span>
-            <span className="nav-section-title">Play Game</span>
-            <span className="nav-section-chevron">▶</span>
-          </button>
-          <div
-            className={`nav-section-items${expanded.play ? " expanded" : ""}`}
-            id="nav-play"
-          >
+        {NAV_SECTIONS.map((section) => (
+          <div className="nav-section" key={section.key}>
             <button
               type="button"
-              className="nav-item"
-              onClick={() => handleNav("character")}
+              className={`nav-section-header${expanded[section.key] ? " expanded" : ""}`}
+              onClick={() => toggleSection(section.key)}
+              aria-expanded={expanded[section.key]}
             >
-              Characters
+              <span className="nav-section-num">{section.num}</span>
+              <span className="nav-section-title">{section.title}</span>
+              <span className="nav-section-chevron">▶</span>
             </button>
-            <button
-              type="button"
-              className="nav-item"
-              onClick={() => handleNav("character-options")}
+            <div
+              className={`nav-section-items${expanded[section.key] ? " expanded" : ""}`}
+              id={`nav-${section.key}`}
             >
-              Character Options
-            </button>
-            <button
-              type="button"
-              className="nav-item"
-              onClick={() => handleNav("campaigns")}
-            >
-              Campaigns
-            </button>
-            <button
-              type="button"
-              className="nav-item"
-              onClick={() => handleNav("campaigns")}
-            >
-              Connect to GM
-            </button>
-            <button
-              type="button"
-              className="nav-item"
-              onClick={() => handleNav("npcs")}
-            >
-              GM — NPCs
-            </button>
-            <button
-              type="button"
-              className="nav-item"
-              onClick={() => handleNav("abilities")}
-            >
-              Ability Browser
-            </button>
-            <button
-              type="button"
-              className="nav-item"
-              onClick={() => handleNav("homebrew")}
-            >
-              View Homebrew
-            </button>
-            <span className="nav-item nav-item-soon">Virtual Table</span>
-          </div>
-        </div>
-
-        <div className="nav-section">
-          <button
-            type="button"
-            className={`nav-section-header${expanded.rules ? " expanded" : ""}`}
-            onClick={() => toggleSection("rules")}
-            aria-expanded={expanded.rules}
-          >
-            <span className="nav-section-num">02</span>
-            <span className="nav-section-title">Rules</span>
-            <span className="nav-section-chevron">▶</span>
-          </button>
-          <div
-            className={`nav-section-items${expanded.rules ? " expanded" : ""}`}
-            id="nav-rules"
-          >
-            <div className="nav-subheader">Mechanics</div>
-            {RULES_MECHANICS.map((item) => (
-              <button
-                key={item.slug}
-                type="button"
-                className="nav-item"
-                onClick={() => goRules(item.slug)}
-              >
-                {item.label}
-              </button>
-            ))}
-            <div className="nav-subheader" style={{ marginTop: 8 }}>
-              Resources
+              {section.groups.map((group, groupIndex) => (
+                <React.Fragment key={group.heading || groupIndex}>
+                  {group.heading && (
+                    <div
+                      className="nav-subheader"
+                      style={groupIndex > 0 ? { marginTop: 8 } : undefined}
+                    >
+                      {group.heading}
+                    </div>
+                  )}
+                  {group.links.map((link) =>
+                    link.soon ? (
+                      <span key={link.label} className="nav-item nav-item-soon">
+                        {link.label}
+                      </span>
+                    ) : (
+                      <button
+                        key={link.label}
+                        type="button"
+                        className="nav-item"
+                        onClick={() => followLink(link)}
+                      >
+                        {link.label}
+                      </button>
+                    ),
+                  )}
+                </React.Fragment>
+              ))}
             </div>
-            {RULES_RESOURCES.map((item) => (
-              <button
-                key={item.label}
-                type="button"
-                className="nav-item"
-                onClick={() => goRules(item.slug)}
-              >
-                {item.label}
-              </button>
-            ))}
           </div>
-        </div>
-
-        <div className="nav-section">
-          <button
-            type="button"
-            className={`nav-section-header${expanded.library ? " expanded" : ""}`}
-            onClick={() => toggleSection("library")}
-            aria-expanded={expanded.library}
-          >
-            <span className="nav-section-num">03</span>
-            <span className="nav-section-title">Library</span>
-            <span className="nav-section-chevron">▶</span>
-          </button>
-          <div
-            className={`nav-section-items${expanded.library ? " expanded" : ""}`}
-            id="nav-library"
-          >
-            <button
-              type="button"
-              className="nav-item"
-              onClick={() => goRules("the-core-system")}
-            >
-              Basic Rules
-            </button>
-            <button
-              type="button"
-              className="nav-item"
-              onClick={() => handleNav("rules")}
-            >
-              Full SRD
-            </button>
-          </div>
-        </div>
+        ))}
 
         <div className="nav-footer">
           {isAuthenticated && user?.username && (
@@ -266,43 +157,25 @@ export default function HamburgerMenu({
             </div>
           )}
           <div className="nav-footer-links">
-            <button
-              type="button"
-              className="nav-footer-link"
-              onClick={() => handleNav("patch-notes")}
-            >
-              Patch Notes
-            </button>
-            <span
-              className="nav-footer-link"
-              style={{ cursor: "default", opacity: 0.4 }}
-            >
-              ·
-            </span>
-            <button
-              type="button"
-              className="nav-footer-link"
-              onClick={() => handleNav("licenses")}
-            >
-              Licenses
-            </button>
-            <span
-              className="nav-footer-link"
-              style={{ cursor: "default", opacity: 0.4 }}
-            >
-              ·
-            </span>
-            <button
-              type="button"
-              className="nav-footer-link"
-              onClick={() => {
-                window.location.href =
-                  "mailto:?subject=1(800)BIZARRE%20error%20report";
-                onClose?.();
-              }}
-            >
-              Report Error
-            </button>
+            {NAV_FOOTER_LINKS.map((link, index) => (
+              <React.Fragment key={link.label}>
+                {index > 0 && (
+                  <span
+                    className="nav-footer-link"
+                    style={{ cursor: "default", opacity: 0.4 }}
+                  >
+                    ·
+                  </span>
+                )}
+                <button
+                  type="button"
+                  className="nav-footer-link"
+                  onClick={() => followLink(link)}
+                >
+                  {link.label}
+                </button>
+              </React.Fragment>
+            ))}
           </div>
         </div>
       </nav>
