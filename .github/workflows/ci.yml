@@ -176,7 +176,8 @@ jobs:
 
   automated-ui-smoke:
     needs: [integration-test]
-    runs-on: ubuntu-latest
+    # ubuntu-latest is 26.04 now; Playwright 1.60 cannot install chromium deps there.
+    runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v5
 
