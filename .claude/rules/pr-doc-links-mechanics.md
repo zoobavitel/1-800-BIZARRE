@@ -1,8 +1,3 @@
----
-description: When changing game mechanics, cite SRD paths in PR descriptions
-alwaysApply: true
----
-
 # PR descriptions — mechanics & SRD
 
 When a PR changes **game rules behavior** (dice, rolls, position/effect, XP, stress, assist, group actions, sessions, advancement):

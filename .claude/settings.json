@@ -1,0 +1,39 @@
+{
+  "permissions": {
+    "deny": [
+      "Bash(git push --force *)",
+      "Bash(git push --force-with-lease *)",
+      "Bash(git push -f *)",
+      "Bash(git reset --hard *)",
+      "Bash(git clean -f*)",
+      "Bash(git branch -d master *)",
+      "Bash(git branch -D master *)",
+      "Bash(git branch -d main *)",
+      "Bash(git branch -D main *)",
+      "Bash(mkfs *)",
+      "Bash(dropdb *)",
+      "Bash(shred *)",
+      "Bash(wipefs *)",
+      "Edit(//opt/bizarre-prod/**)",
+      "Edit(//var/lib/bizarre/**)",
+      "Edit(//etc/bizarre/**)",
+      "Read(//etc/bizarre/**)",
+      "Edit(**/prod.env)",
+      "Read(**/prod.env)",
+      "Edit(.claude/settings.json)",
+      "Edit(.claude/rules/**)",
+      "Edit(.cursor/hooks.json)",
+      "Edit(.cursor/hooks/**)"
+    ],
+    "ask": [
+      "Bash(ssh *)",
+      "Bash(scp *)",
+      "Bash(sftp *)",
+      "Bash(rsync *)",
+      "Bash(sudo *)",
+      "Bash(pg_restore *)",
+      "Bash(systemctl restart *)",
+      "Bash(systemctl stop *)"
+    ]
+  }
+}

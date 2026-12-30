@@ -1,11 +1,11 @@
 ---
-description: High-signal review checks for critical bugs before PRs
-alwaysApply: false
+name: pr-review-bar
+description: High-signal review checks for critical bugs before PRs. Use when running a PR or code review, or when the user asks for a review.
 ---
 
 # Review Context
 
-Use this rule when running `/review` or Ask-mode PR/code review.
+Use this skill when running a PR or code review.
 
 ## Severity bar
 

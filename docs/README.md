@@ -2,7 +2,7 @@
 
 Project documentation hub: game rules of record, codebase maps, integration / deploy guides, and operational checklists.
 
-The canonical **game rules** live in [`1-(800)-BIZARRE SRD.md`](1-\(800\)-BIZARRE%20SRD.md). The backend's validation logic should match it; deviations must be called out in PRs per [`../.cursor/rules/pr-doc-links-mechanics.mdc`](../.cursor/rules/pr-doc-links-mechanics.mdc).
+The canonical **game rules** live in [`1-(800)-BIZARRE SRD.md`](1-\(800\)-BIZARRE%20SRD.md). The backend's validation logic should match it; deviations must be called out in PRs.
 
 ## Game rules (SRD)
 
@@ -58,5 +58,5 @@ The canonical **game rules** live in [`1-(800)-BIZARRE SRD.md`](1-\(800\)-BIZARR
 ## Conventions
 
 - The SRD markdown is authoritative — don't change behavior in code without first updating the SRD section it relates to.
-- Long-form plans / specs live under `~/.cursor/plans/` (out of repo); only stable references belong here.
-- When a rule-driven file changes (rolls, XP, stress, sessions, advancement), include a **References** line in the PR pointing at the relevant SRD section, per [`../.cursor/rules/pr-doc-links-mechanics.mdc`](../.cursor/rules/pr-doc-links-mechanics.mdc).
+- Long-form plans / specs live outside the repo (private notes); only stable references belong here.
+- When a rule-driven file changes (rolls, XP, stress, sessions, advancement), include a **References** line in the PR pointing at the relevant SRD section.

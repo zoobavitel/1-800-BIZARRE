@@ -23,4 +23,3 @@ Implementation-oriented docs: what each major area of the repo does and where to
 | `backend/src/characters/management/commands/` | [backend-commands.md](backend-commands.md) |
 | `frontend/src/index.js`, `config/apiConfig.js` | [frontend.md](frontend.md) |
 
-**Maintainer:** Optional Cursor subagent [`.cursor/agents/codebase-docs-maintainer.md`](../../.cursor/agents/codebase-docs-maintainer.md) keeps this folder aligned when code changes.

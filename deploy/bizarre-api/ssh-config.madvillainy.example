@@ -1,5 +1,5 @@
 # Example ~/.ssh/config fragment for madvillainy (dev box).
-# Keep Proxmox hosts (pve / pve2) OUT of the config Cursor's agent can read.
+# Keep Proxmox hosts (pve / pve2) OUT of the config the agent can read.
 # Use a dedicated local ed25519 agent key — not your personal deploy key.
 
 Host bizarre-api-agent

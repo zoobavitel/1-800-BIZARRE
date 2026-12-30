@@ -1,8 +1,3 @@
----
-description: Do not edit Cursor plan markdown files in implementation PRs
-alwaysApply: true
----
-
 # No plan file churn in feature PRs
 
 - Do **not** edit `*.plan.md` under `.cursor/plans/` (or similar) as part of normal feature or bugfix PRs.

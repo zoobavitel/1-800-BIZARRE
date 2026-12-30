@@ -14,7 +14,6 @@ Live site: <https://1-800-bizarre.com/> (GitHub Pages, custom domain; see [docs/
 | [`scripts/`](scripts/) | Shell helpers + perf scripts (`scripts/perf/`). See [`scripts/README.md`](scripts/README.md). |
 | [`deploy/`](deploy/) | Self-hosted LXC / Caddy / systemd templates. See [`deploy/bizarre-api/README.md`](deploy/bizarre-api/README.md). |
 | [`.github/`](.github/) | Actions workflows + CI / deploy automation. See [`.github/README.md`](.github/README.md). |
-| [`.cursor/`](.cursor/) | Cursor IDE rules, subagents, skills, plans. |
 
 ## Key root files
 
@@ -72,4 +71,4 @@ For the full local-dev walkthrough, CI parity, and deploy notes, see [`docs/deve
 
 ## Game rules
 
-The canonical ruleset lives in [`docs/1-(800)-BIZARRE SRD.md`](docs/1-\(800\)-BIZARRE%20SRD.md) (player-facing) and `docs/1-(800)-BIZARRE SRD_DEV.md` (work-in-progress). Backend validation should match the SRD; deviations are called out in PR descriptions per [`.cursor/rules/pr-doc-links-mechanics.mdc`](.cursor/rules/pr-doc-links-mechanics.mdc).
+The canonical ruleset lives in [`docs/1-(800)-BIZARRE SRD.md`](docs/1-\(800\)-BIZARRE%20SRD.md) (player-facing) and `docs/1-(800)-BIZARRE SRD_DEV.md` (work-in-progress). Backend validation should match the SRD; deviations are called out in PR descriptions.

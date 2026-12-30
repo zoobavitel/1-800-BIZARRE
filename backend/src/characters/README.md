@@ -40,4 +40,4 @@ The `characters` Django app. Despite the name it owns most of the game-data back
 
 - **Don't add one-off `.py` scripts** to this directory. Use a `management/commands/` command or a script under repo `scripts/`.
 - **Migrations**: when changing models, run `python manage.py makemigrations` and commit the migration. CI fails on `makemigrations --check --dry-run` drift.
-- **Game rules changes**: cross-check the SRD and call out deviations in the PR per [`.cursor/rules/pr-doc-links-mechanics.mdc`](../../../.cursor/rules/pr-doc-links-mechanics.mdc).
+- **Game rules changes**: cross-check the SRD and call out deviations in the PR.
